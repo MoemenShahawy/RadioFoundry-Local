@@ -1,0 +1,64 @@
+name: Publish tested macOS DMG
+
+on:
+  workflow_run:
+    workflows: [Build macOS DMG]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: macos-universal-dmg
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Attach the DMG to the matching release
+        shell: bash
+        run: |
+          shopt -s nullglob
+          images=(dist/RadioFoundry-Local-*-macOS-universal.dmg)
+          [[ ${#images[@]} -eq 1 ]]
+          filename=${images[0]##*/}
+          [[ $filename =~ ^RadioFoundry-Local-([0-9]+\.[0-9]+\.[0-9]+)-macOS-universal\.dmg$ ]]
+          tag=v${BASH_REMATCH[1]}
+          if ! gh release view "$tag" --json isDraft --jq '.isDraft' > draft.txt; then
+            echo "No release exists for $tag."
+            exit 0
+          fi
+          [[ $(cat draft.txt) == false ]]
+          [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha') == "$SOURCE_SHA" ]]
+          (cd dist && sha256sum "$filename" > macOS-SHA256SUMS.txt)
+          if ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$filename"; then
+            upload_url=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.upload_url | split("{")[0]')
+            gh api --method POST "$upload_url?name=$filename" \
+              -H 'Content-Type: application/x-apple-diskimage' --input "dist/$filename" > /dev/null
+          fi
+          sha=$(cut -d ' ' -f 1 dist/macOS-SHA256SUMS.txt)
+          gh api "repos/$GH_REPO/releases/tags/$tag" \
+            | jq -e --arg file "$filename" --arg digest "sha256:$sha" \
+              '.assets | any(.name == $file and .state == "uploaded" and .digest == $digest)'
+          gh release upload "$tag" dist/macOS-SHA256SUMS.txt --clobber
+          gh release view "$tag" --json body --jq '.body' > release-notes.md
+          if ! grep -Fq 'macOS-SHA256SUMS.txt' release-notes.md; then
+            cat >> release-notes.md <<'EOF'
+
+          **macOS** — the universal DMG includes both Apple Silicon and Intel builds. Drag the app to Applications. The app is ad-hoc signed, so macOS may ask you to approve opening it in Privacy & Security. The DMG checksum is in `macOS-SHA256SUMS.txt`.
+          EOF
+            gh release edit "$tag" --notes-file release-notes.md
+          fi
