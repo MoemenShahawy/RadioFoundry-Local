@@ -1,0 +1,25 @@
+{
+  "format": "rfoundry-site/1",
+  "git": "909a540f",
+  "version": "909a540",
+  "built": "2026-12-11",
+  "release": "",
+  "beta": "",
+  "branch": "main",
+  "repo": "https://github.com/radiofoundry/radiofoundry",
+  "community": "https://www.facebook.com/groups/radiofoundry/",
+  "languages": [
+    {
+      "code": "en",
+      "name": "English",
+      "dir": "ltr",
+      "locale": "en-US"
+    }
+  ],
+  "default_language": "en",
+  "tool": {
+    "zip": "downloads/rfoundry-tool.zip",
+    "sha256": "0b86f9f29f6dc3de0af3518212057a7c13166d0e2592a1396661ebe08e51ff41",
+    "size": 630395
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "sha": "107052773bea58ce49431739511475f43de973e3",
+  "title": "BK4819 DMR: stop clipping off-frequency 4FSK (#1742)",
+  "date": "2026-12-11T19:27:03Z",
+  "prepared": "2026-12-11T19:32:26+00:00",
+  "version": "main-10705277-custom-2503b064",
+  "bytes": 798448,
+  "checksum": "631dbccba80fd18ea81e288896ea9bdd720287c4ebbdb9a5d995d2b2a05c381c",
+  "toolchain": "csky-elf-gcc (GCC) 14.2.0",
+  "flasher_sha": "107052773bea58ce49431739511475f43de973e3"
+}

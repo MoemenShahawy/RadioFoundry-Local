@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RadioFoundry Local</title>
+  <link rel="icon" href="/ui/foundry.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/ui/workspace.css">
+  <script type="module" src="/ui/workspace.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <a class="brand" href="/"><img src="/ui/foundry.svg" alt=""> RadioFoundry Local</a>
+      <div class="top-controls">
+        <label class="top-field" for="theme"><span>Theme</span><select id="theme" disabled><option value="foundry">RadioFoundry</option><option value="vintage">Vintage radio</option></select></label>
+        <button class="button outline" id="quit" type="button" disabled>Quit</button>
+      </div>
+    </div>
+  </header>
+  <main class="frame">
+    <div id="workspace-message" class="workspace-message" role="status" aria-live="polite" hidden></div>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <div class="profile-line"><p class="eyebrow" id="hardware-name">RF-B · NRFB 050</p><button type="button" class="button profile-button" id="change-hardware" disabled>Change radio profile</button></div>
+        <h1 id="page-title">Baofeng DM-32UV</h1>
+        <p class="hero-text">Install, back up, or restore your radio with a saved RadioFoundry build.</p>
+        <div class="hero-actions">
+          <a class="button primary" id="open-flasher" hidden>Open offline flasher <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" id="open-backup" hidden>Back up radio</a>
+          <a class="button secondary" id="open-practice" hidden>Practice mode</a>
+        </div>
+      </div>
+      <div class="device" aria-hidden="true"><img id="radio-image" alt="" hidden></div>
+    </section>
+
+    <div class="overview" aria-label="Build overview">
+      <section class="metric">
+        <p class="metric-label">Last prepared</p>
+        <p id="prepared" class="metric-value">—</p>
+        <p id="prepared-detail" class="metric-detail">Loading local builds…</p>
+      </section>
+      <section class="metric">
+        <p class="metric-label">Last verified on radio</p>
+        <p id="verified" class="metric-value">—</p>
+        <p id="verified-detail" class="metric-detail">Recorded after a successful flash check.</p>
+      </section>
+      <section class="metric">
+        <p class="metric-label">GitHub main</p>
+        <p id="upstream" class="metric-value">—</p>
+        <p id="upstream-detail" class="metric-detail">Check for a newer commit when online.</p>
+      </section>
+    </div>
+
+    <div class="work-grid">
+      <section class="panel" aria-labelledby="updates-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="updates-title">Firmware updates</h2>
+            <p>Compare GitHub with the builds saved here and the last build verified on your radio.</p>
+          </div>
+          <button class="button outline" id="check" type="button" disabled>Check GitHub</button>
+        </div>
+        <div id="update-status" class="status" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span><div><strong id="status-title">Ready to check</strong><p id="status-detail">Checking takes an internet connection.</p></div>
+        </div>
+        <div class="prepare-actions"><button class="button solid" id="prepare" type="button" hidden>Prepare offline build</button><button class="button outline" id="view-changes" type="button" hidden>View changelog</button></div>
+      </section>
+
+      <aside class="panel hardware" aria-labelledby="hardware-title">
+        <h2 id="hardware-title">Codec and recovery</h2>
+        <p>During install, choose <strong>Use manufacturer firmware</strong> at Back Up and Verify to validate a stock file and skip reading program memory. You can still save calibration and data.</p>
+        <p id="recovery-note">Keep this radio’s own backup or matching NRFB 050 stock firmware for recovery. Older 046–049 stock firmware can leave the RF-B receiver inoperative.</p>
+      </aside>
+    </div>
+
+    <section class="panel library" aria-labelledby="library-title">
+      <div class="panel-heading"><div><h2 id="library-title">Saved builds</h2><p>Keep a previous build on hand or save its firmware and manifest together.</p></div></div>
+      <div id="builds"></div>
+    </section>
+  </main>
+  <dialog id="hardware-dialog" aria-labelledby="hardware-dialog-title">
+    <div id="hardware-form">
+      <h2 id="hardware-dialog-title">Switch radio profile</h2>
+      <p>Confirm which DM-32UV you are working on. This changes the stock recovery guidance and verification history.</p>
+      <fieldset class="profile-choices">
+        <legend>DM-32UV RF hardware</legend>
+        <label><input type="radio" name="hardware" value="classic"><span><strong>Standard RF</strong><small>Original RF section</small></span></label>
+        <label><input type="radio" name="hardware" value="rf-b"><span><strong>RF-B</strong><small>Newer NRFB 050 RF section</small></span></label>
+      </fieldset>
+      <p>Both use the same upstream <code>dm32</code> build. The firmware detects the RF hardware on startup.</p>
+      <div class="dialog-actions"><button class="button outline" id="cancel-hardware" type="button">Cancel</button><button class="button solid" id="confirm-hardware" type="button">Confirm profile</button></div>
+    </div>
+  </dialog>
+  <dialog id="changes-dialog" class="changes-dialog" aria-labelledby="changes-title">
+    <div class="dialog-heading"><div><h2 id="changes-title">Build changelog</h2><p id="changes-summary"></p></div><button class="button outline" id="close-changes" type="button">Close</button></div>
+    <div id="changes-body" aria-live="polite"></div>
+  </dialog>
+  <footer class="frame footer"><span>Baofeng DM-32UV · Full firmware <span id="app-version"></span></span><a href="https://github.com/RadioFoundry/RadioFoundry" target="_blank" rel="noreferrer">Upstream project ↗</a></footer>
+</body>
+</html>

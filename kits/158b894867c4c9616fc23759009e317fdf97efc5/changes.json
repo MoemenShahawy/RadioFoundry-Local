@@ -1,0 +1,47 @@
+{
+  "base": "909a540fa75dd32af6fe9bf0714d66d1d7641d61",
+  "head": "158b894867c4c9616fc23759009e317fdf97efc5",
+  "relation": "ahead",
+  "commit_count": 1,
+  "commits": [
+    {
+      "sha": "158b894867c4c9616fc23759009e317fdf97efc5",
+      "message": "SCT DMR: keep a slot count for received bursts (#1734)\n\n## What and why\n\nOn the AT-D578UV, every other voice burst of a received DMR call was\ndropped as the other slot's, so privacy and AES calls played garbled\n(#1731, and probably the receive side of #1689).\n\nThe stack reads a received burst's arg as a slot counter. Since #1551,\nonce a call is playing, the counter's parity is the physical slot, and\nits gaps time the privacy frame count (`gap / 2`) and the repeat check.\nThe SCT driver passed an event counter instead, which steps once per\nevent, while the chip voices a call as one burst every 60 ms (two\nslots). So consecutive voice bursts were 1 apart, and every other one\nfailed the parity check. Clear calls still sounded right because the\nchip voices them itself, but privacy and AES calls, which the MCU\ndecodes, lost half their voice.\n\nThe chip reports no slot count, so the driver now keeps one:\n\n- A running slot clock, one count per 30 ms, odd on TS2 and rising on\neach slot. It does not depend on the ms clock's absolute value, so its\n49.7-day wrap moves nothing.\n- A call's voice bursts step by exactly one burst (two counts) from the\nheader or LC that started the call, however late or batched they go.\nAfter a stalled task, the driver sends up to 4 bursts together, or gives\nup catching up and continues from the current time; in both cases the\nstack sees consecutive bursts, not a gap, and the key stream of a\nprivacy or AES call stays in step.\n- Any other frame on that slot while the call runs (a repeated header)\ntakes the call's next count. Frames outside a call count from the time\nthe driver received them.\n- `DMR_EV_SLOT_TICK` uses the same clock.\n\nA first version passed 0 (\"no counter\"). That fixed the dropped bursts,\nbut then the stack timed privacy calls by arrival time, and a batch of\ncatch-up bursts advanced the key stream by a whole superframe.\n`test_crypt_batched` covers that case.\n\n`docs/spec/modem-sct.md` §6 describes the count, and the `burst_rx` row\nin `docs/spec/dmr-modem.md` now names the slot counter.\n\nThanks to the reporter of #1731 for the analysis, which was right on\nevery point.\n\nFixes #1731\n\n## Radios\n\nAT-D578UV (both the GD32 and AT32 builds share `drivers/modem/sct`). No\nother radio uses the SCT driver.\n\n## Testing\n\n| Check | Result |\n|---|---|\n| `JOBS=8 tools/ci.sh` ends with \"all checks passed\" | Not run in full\non the bench computer: all host tests pass, and `d578uv` and `d578uva`\nbuild with 0 warnings. CI runs the matrix |\n| Host unit tests added or changed (required for code changes) |\n`sctTest`: counts step 2 per burst on the slot's parity, from header to\nburst A, through a catch-up batch, after the driver gives up catching\nup, across the ms clock's wrap, and for a repeated header during a call.\n`dmrCallTest` `test_crypt_batched`: 18 privacy bursts in batches with a\nstall, each at its own superframe and voice index, with none dropped or\nlost. Mutations of the driver or the counts fail these tests |\n| HIL (`tests/hil`) | On the AT-D578UV (GD32), main vs this branch,\ntable below |\n| On the radio, on air | The same runs: bench DMR calls on 446.100 at\nlow power |\n\n| Test | main (909a540f) | This branch (b783e54b) |\n|---|---|---|\n| `test_dmr_rx_counters` | **fails**: 60 voice bursts, 174 frames lost |\npasses: 120 voice bursts, 0 lost |\n| `test_dmr_rx_bs_direct` | **fails**: 58 of ~60 bursts dropped as the\nother slot's, 168 frames lost, 1 late entry | passes: 121 bursts, 0\ndropped, 0 lost (an earlier run failed only on 1 late entry, below) |\n| `test_privacy_service_option` | **fails**: 12 of 24 bursts played with\nthe key | passes: 24 of 24 |\n| `test_pi_bit[ms]`, `test_pi_bit[bs]` | | pass |\n\nThe last commit (3ed8d4e8) only adds guards for edge cases (time going\nbackward, a count wrapping to 0). It was host tested, not run on the\nradio.\n\nThe late entry in `test_dmr_rx_bs_direct` is older and separate. In 3 of\n3 runs on main, one of the two BS-sync direct calls gets no voice LC\nheader from the chip (the trace shows `A0n B0h`: the call starts from\nburst B's embedded LC). It happens in some runs on this branch too.\n\nKnown, older and not changed here: if a stall outlasts the received\nframe ring (about 640 ms), frames are dropped and the stack is not told,\nso the key stream can fall behind for the rest of that call.\n\n## Checklist\n\n- [x] Branch named `<type>/<area>-<short-description>`, title `<Area>:\n<what changed>`.\n- [x] Host unit tests cover the change (code changes), named in Testing\nabove.\n- [x] Clean room: written from `docs/spec/`, datasheets, public\nstandards or permissively licensed code.\n- [x] This is my own work, or I have the right to submit it, and I\nlicense it under the project's MIT license.\n- [x] No AMBE codec, stock firmware, bootloader keys, flash or memory\ndumps or audio recordings in the diff.\n- [x] SPDX header on every new file.\n- [x] `core/` stays radio independent: no board headers, no radio\ndefines.\n- [x] Code that costs flash is behind a `CONFIG_` switch, and the build\nis clean with it off.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Spencer Fowler <spencer.fowler@pps.dev>\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+      "date": "2026-12-11T15:07:00Z"
+    }
+  ],
+  "files": [
+    {
+      "filename": "docs/spec/dmr-modem.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "docs/spec/modem-sct.md",
+      "status": "modified",
+      "additions": 8,
+      "deletions": 0
+    },
+    {
+      "filename": "drivers/modem/sct/sct_dmr.c",
+      "status": "modified",
+      "additions": 73,
+      "deletions": 9
+    },
+    {
+      "filename": "tests/host/dmrCallTest.c",
+      "status": "modified",
+      "additions": 51,
+      "deletions": 0
+    },
+    {
+      "filename": "tests/host/sctTest.c",
+      "status": "modified",
+      "additions": 55,
+      "deletions": 3
+    }
+  ],
+  "complete_files": true,
+  "docs_only": false
+}

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+/dist/
+/build/
+/release/
+*.spec
+/kits/state.json
+/kits/state-recovery-*.json
+/kits/settings-*.tmp
+/kits/preparing-*/
+/kits/seed-*/
+*.rfbackup.zip

@@ -1,0 +1,10 @@
+{
+  "sha": "909a540fa75dd32af6fe9bf0714d66d1d7641d61",
+  "title": "P25 trunking: receive Phase 2 voice (#1711)",
+  "date": "2026-12-11T13:08:38Z",
+  "prepared": "2026-12-11T15:07:26+00:00",
+  "version": "main-909a540f-custom-e64b66b9",
+  "bytes": 798140,
+  "checksum": "d118640094691d7e87c4a4b8d2f7ee08a895e790f58eab61af611dfd5db12afc",
+  "toolchain": "csky-elf-gcc (GCC) 14.2.0"
+}

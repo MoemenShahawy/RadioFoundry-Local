@@ -1,0 +1,166 @@
+{
+  "base": "158b894867c4c9616fc23759009e317fdf97efc5",
+  "head": "107052773bea58ce49431739511475f43de973e3",
+  "relation": "ahead",
+  "commit_count": 2,
+  "commits": [
+    {
+      "sha": "bb039cedff157233c497d1ccaf41c6d9d725bf0a",
+      "message": "HR_C7000: CPU headroom while transmitting (#1439)\n\nHR_C7000 radios get more CPU headroom while transmitting: the LCD rests during TX, host UART replies are batched (1-4 ms more per request), and the idle task makes fewer passes. A fast CPS commit and a TFTP codeplug commit keep the 5 ms poll.\n\nHIL: DM-32UV CPS readback, dry run and write as fast as or faster than main; DB25-D smoke and CPS pass.",
+      "date": "2026-12-11T16:30:00Z"
+    },
+    {
+      "sha": "107052773bea58ce49431739511475f43de973e3",
+      "message": "BK4819 DMR: stop clipping off-frequency 4FSK (#1742)\n\n<!-- SPDX-License-Identifier: MIT -->\n\n## What and why\n\nFixes #1675. The GD-88 lost DMR calls from a transmitter about 1 kHz off\nfrequency. It received from -1100 to +800 Hz off frequency, and the\nDB25-D (same BK4819 receive path) from -800 to +1000 Hz.\n\nThe cause is the BK4819's DMR receive set: 0x43 = 0x4444 sets bit 2, a 6\ndB gain right after the FM demodulator. The 4FSK's outer symbols (±1944\nHz) plus the carrier offset clipped there, and the HR_C7000 lost sync on\nevery burst. The edge was a cliff: every burst decoded, then none.\nThings ruled out on the radio:\n\n- The modem's AF bias (DAC C, SIG_CENTER's RX bytes): they move\nPHASE_OUT but not the window.\n- The RF chip's AFC (0x73) and wider receive filters (0x43 bits 14:12):\nno change.\n- The AF output gain (0x48): turning it down scaled the clipped level,\nso the clip is ahead of it.\n\nThe change:\n\n- `BK4819_BW_DMR` 0x4444 → 0x4440 (shared driver, both radios).\n- The 6 dB is made up after the limit with each board's DMR AF DAC gain:\n`DB25D_DMR_AF_GAIN` 4 → 8, `GD88_DMR_AF_GAIN` 4 → 9. On the GD-88, 8\nstill lost a carrier 2.5 kHz low, 10 cost about 1 dB of sensitivity, and\n12 clips the modem's ADC.\n- `test_dmr_audio_rx_offset_wide` skipped on any radio the bench\ncouldn't bring near -100 dBm, which is how this went unseen on the\nGD-88. It now runs at the bench's own level there: a receiver that clips\nan off-frequency carrier loses it at any level.\n- Specs: `modem-hrc7000.md` (offset headroom in AF mode) and\n`hardware-db25d.md` (the words RadioFoundry writes).\n\n## Radios\n\nGD-88, DB25-D PRO (the two radios with a BK4819 main receiver on the\nHR_C7000).\n\n## Testing\n\n| Check | Result |\n|---|---|\n| `JOBS=8 tools/ci.sh` ends with \"all checks passed\" | Not run locally;\nGitHub CI. `make -C tests/host` passes; `check_doc_links` and\n`check_generic` pass |\n| Host unit tests added or changed (required for code changes) |\n`bk4819Test` `test_dmr_rx`: the DMR set now expects 0x43 = 0x4440 |\n| HIL (`tests/hil`) | `test_dmr_audio_smoke.py -m \"not radio_tx\"` on\nboth radios, SDR bench. GD-88: 4 passed, 1 skipped (deviation: no RSSI\nlevel); `offset_wide` now runs and passes, 108 of 108 frames at -2500\nand +2500 Hz. DB25-D: `rx`, `rx_offset` and `rx_strong` pass;\n`offset_wide` and `deviation` fail at -100 dBm, where this radio is at\nits limit even on frequency (about 3 bits corrected a frame).\n`deviation` fails on main too (0 and 21 of 108 frames against 51-84 and\n102-108 with this change). |\n| On the radio, on air | Offset sweep, one voice call (18 bursts) per\nstep, before / after. GD-88: -1100..+800 Hz → -2500..+2500 Hz (bench\nlimit), on two different bench transmitters. DB25-D: -800..+1000 Hz →\n-2500..+2500 Hz. Sensitivity at the decode threshold (stepping the bench\nlevel 3 dB at a time) unchanged on both. |\n\nNot changed: the DM-32UV (another RF chip) receives from -1000 to at\nleast +2500 Hz on the same bench. That window is wide but off center,\nand its PHASE_OUT is pinned at ±1216: a separate follow-up.\n\n## Checklist\n\n- [x] Branch named `<type>/<area>-<short-description>`, title `<Area>:\n<what changed>`.\n- [x] Host unit tests cover the change (code changes), named in Testing\nabove.\n- [x] Clean room: written from `docs/spec/`, datasheets, public\nstandards or permissively licensed code.\n- [x] This is my own work, or I have the right to submit it, and I\nlicense it under the project's MIT license.\n- [x] No AMBE codec, stock firmware, bootloader keys, flash or memory\ndumps or audio recordings in the diff.\n- [x] SPDX header on every new file (no new files).\n- [x] `core/` stays radio independent: no board headers, no radio\ndefines.\n- [x] Code that costs flash is behind a `CONFIG_` switch (no new code).\n- [ ] Zero warnings in every configuration `tools/ci.sh` builds (GitHub\nCI).\n- [x] A behavior change updates its spec in `docs/spec/`; if users see\nit, `docs/user/` too.\n- [x] A UI change regenerates the gallery (no UI change).\n- [x] US English in code, comments, docs and commit messages.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\n---------\n\nCo-authored-by: Spencer Fowler <spencer.fowler@pps.dev>\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+      "date": "2026-12-11T19:27:03Z"
+    }
+  ],
+  "files": [
+    {
+      "filename": "boards/db25d/dmr_db25d.c",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 3
+    },
+    {
+      "filename": "boards/db25d/dmr_db25d.h",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "boards/db25d/radio_db25d.c",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "boards/dm32/radio_dm32.c",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "boards/gd88/common/dmr_gd88.c",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 3
+    },
+    {
+      "filename": "boards/rt10/dmr_rt10.h",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "core/app/watchdog.h",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "core/hostlink/hostlink.c",
+      "status": "modified",
+      "additions": 38,
+      "deletions": 2
+    },
+    {
+      "filename": "core/radio/radio_task.c",
+      "status": "modified",
+      "additions": 14,
+      "deletions": 1
+    },
+    {
+      "filename": "docs/spec/crash-log.md",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "docs/spec/hardware-db25d.md",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 2
+    },
+    {
+      "filename": "docs/spec/hardware-dm32.md",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1
+    },
+    {
+      "filename": "docs/spec/modem-hrc7000.md",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 0
+    },
+    {
+      "filename": "drivers/display/st7789/st7789.c",
+      "status": "modified",
+      "additions": 4,
+      "deletions": 0
+    },
+    {
+      "filename": "drivers/rf/bk4819/bk4819.h",
+      "status": "modified",
+      "additions": 3,
+      "deletions": 1
+    },
+    {
+      "filename": "platform/hrc7000/dmr_rfburst.h",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1
+    },
+    {
+      "filename": "platform/hrc7000/time.c",
+      "status": "modified",
+      "additions": 10,
+      "deletions": 1
+    },
+    {
+      "filename": "platform/hrc7000/uart.c",
+      "status": "modified",
+      "additions": 41,
+      "deletions": 7
+    },
+    {
+      "filename": "platform/hrc7000/uart_batch.h",
+      "status": "added",
+      "additions": 20,
+      "deletions": 0
+    },
+    {
+      "filename": "tests/hil/test_dmr_audio_smoke.py",
+      "status": "modified",
+      "additions": 12,
+      "deletions": 4
+    },
+    {
+      "filename": "tests/host/Makefile",
+      "status": "modified",
+      "additions": 8,
+      "deletions": 1
+    },
+    {
+      "filename": "tests/host/bk4819Test.c",
+      "status": "modified",
+      "additions": 5,
+      "deletions": 5
+    },
+    {
+      "filename": "tests/host/hrc7000UartBatchTest.c",
+      "status": "added",
+      "additions": 53,
+      "deletions": 0
+    },
+    {
+      "filename": "tests/host/st7789Test.c",
+      "status": "modified",
+      "additions": 26,
+      "deletions": 0
+    }
+  ],
+  "complete_files": true,
+  "docs_only": false
+}

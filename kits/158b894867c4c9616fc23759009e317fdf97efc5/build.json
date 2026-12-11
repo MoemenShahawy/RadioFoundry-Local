@@ -1,0 +1,11 @@
+{
+  "sha": "158b894867c4c9616fc23759009e317fdf97efc5",
+  "title": "SCT DMR: keep a slot count for received bursts (#1734)",
+  "date": "2026-12-11T15:07:00Z",
+  "checked": "2026-12-11T15:10:34+00:00",
+  "prepared": "2026-12-11T15:10:47+00:00",
+  "version": "main-158b8948-custom-4c77c362",
+  "bytes": 798140,
+  "checksum": "da17fac4827edeb10e19b3324e8020c9bb1c6d322d66e77dacfdfb753e2ca605",
+  "toolchain": "csky-elf-gcc (GCC) 14.2.0"
+}
