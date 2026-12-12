@@ -2,15 +2,21 @@ name: Build macOS DMG
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag to build (optional)
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.release_tag || github.sha }}
       - name: Set up universal Python
         shell: bash
         run: |
@@ -21,16 +27,21 @@ jobs:
       - name: Build the universal app
         env:
           RFL_PYTHON: /Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14
-        run: bash packaging/build-macos.sh release
+        run: |
+          bash packaging/build-macos.sh release
+          git rev-parse HEAD > release/source-sha.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: macos-universal-dmg
-          path: release/*.dmg
+          path: |
+            release/*.dmg
+            release/source-sha.txt
           if-no-files-found: error
 
   test:
     needs: build
     strategy:
+      fail-fast: false
       matrix:
         runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
