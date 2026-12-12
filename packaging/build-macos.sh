@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-source_dir=$(cd "$(dirname "$0")/.." && pwd)
+source_dir=$(cd "${2:-$(dirname "$0")/..}" && pwd)
 output=$(mkdir -p "${1:?output path}" && cd "$1" && pwd)
 python_bin=${RFL_PYTHON:-python3}
 version=$(sed -n 's/^APP_VERSION = "\([^"]*\)"/\1/p' "$source_dir/launch.py")
@@ -27,7 +27,7 @@ build-python/bin/python -m PyInstaller --noconfirm --onedir --windowed \
     --osx-bundle-identifier org.radiofoundry.Local --add-data 'seed/ui:ui' --add-data 'seed/kits:kits' seed/launch.py
 
 app='dist/RadioFoundry Local.app'
-lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/RadioFoundry Local"
+lipo "$app/Contents/MacOS/RadioFoundry Local" -verify_arch x86_64 arm64
 plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
