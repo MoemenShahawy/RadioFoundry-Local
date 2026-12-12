@@ -7,6 +7,7 @@ import hmac
 import json
 import mimetypes
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -24,12 +25,20 @@ from urllib.request import urlopen
 import package_kit as kit
 
 APP = Path(__file__).resolve().parent
-APP_VERSION = "0.3.2"
+APP_VERSION = "0.3.3"
 DEFAULT_PORTS = (8793, 8794, 8795, 8796)
 HARDWARE = {"classic", "rf-b"}
 THEMES = {"foundry", "vintage"}
 LINUX_BROWSERS = ("google-chrome-stable", "google-chrome", "microsoft-edge-stable", "microsoft-edge", "chromium", "chromium-browser")
 LINUX_FLATPAK_BROWSERS = ("com.google.Chrome", "com.microsoft.Edge", "org.chromium.Chromium")
+APP_ICON_LINKS = b'''<link rel="icon" href="/ui/foundry.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256" type="image/x-icon">
+<link rel="icon" href="/ui/foundry.svg" sizes="any" type="image/svg+xml">
+<link rel="icon" href="/ui/foundry-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="/ui/foundry-512.png" sizes="512x512" type="image/png">
+<link rel="apple-touch-icon" href="/ui/foundry-192.png">
+<link rel="manifest" href="/ui/radiofoundry.webmanifest">
+'''
+KIT_ICON_LINKS = re.compile(rb'''<link\b[^>]*\brel=["'](?:shortcut icon|icon|apple-touch-icon|manifest)["'][^>]*>\s*''', re.I)
 
 
 def default_workspace():
@@ -297,6 +306,8 @@ class Handler(BaseHTTPRequestHandler):
             attachment = None
             if not parts:
                 file = APP / "ui/index.html"
+            elif parts == ["favicon.ico"]:
+                file = APP / "ui/foundry.ico"
             elif parts[0] == "ui" and len(parts) == 2:
                 file = APP.joinpath(*parts)
             elif len(parts) >= 3 and parts[0] == "kit" and kit.SHA.fullmatch(parts[1]):
@@ -323,11 +334,15 @@ class Handler(BaseHTTPRequestHandler):
                     attachment = Path(base).stem + suffix
             else:
                 raise FileNotFoundError
-            content_type = {".js": "text/javascript", ".svg": "image/svg+xml"}.get(file.suffix)
+            content_type = {".js": "text/javascript", ".svg": "image/svg+xml", ".ico": "image/x-icon",
+                            ".webmanifest": "application/manifest+json"}.get(file.suffix)
             data = file.read_bytes()
             if file.name == "index.html" and (not parts or (parts[0] == "kit" and parts[2] == "flash")):
                 token = f'<meta name="rf-workspace-token" content="{self.server.token}">'.encode("ascii")
                 data = data.replace(b"<head>", b"<head>\n" + token, 1)
+                if parts:
+                    data = KIT_ICON_LINKS.sub(b"", data)
+                data = data.replace(b"</head>", APP_ICON_LINKS + b"</head>", 1)
             if parts and parts[0] == "kit" and file.name == "index.html" and parts[2] == "flash":
                 prefs = self.server.workspace.preferences(self.server.workspace.state())
                 attrs = f'data-kit-hardware="{prefs["hardware"]}" data-kit-theme="{prefs["theme"]}" '

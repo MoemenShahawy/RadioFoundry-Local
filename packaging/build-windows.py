@@ -27,7 +27,7 @@ def main():
         shutil.copytree(root / "ui", stage / "ui")
         shutil.copytree(root / "kits", stage / "kits", ignore=files)
         shutil.copyfile(root / "packaging/windows.nsi", stage / "windows.nsi")
-        shutil.copyfile(root / "packaging/foundry.ico", stage / "app.ico")
+        shutil.copyfile(root / "ui/foundry.ico", stage / "app.ico")
         subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--noconsole",
                         "--name", "RadioFoundry Local", "--icon", "app.ico",
                         "--add-data", "ui:ui", "--add-data", "kits:kits", "launch.py"], cwd=stage, check=True)
