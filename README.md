@@ -19,6 +19,7 @@ The included RadioFoundry firmware needs a codec source for DMR voice. For stock
 
 - **Windows** has a setup EXE and a portable ZIP. The portable app stores its builds and preferences next to the EXE as long as `portable.flag` is there.
 - **Linux** has `.deb`, `.rpm`, AppImage, and Flatpak packages. The Flatpak uses Freedesktop Platform 25.08 and host-launch permission so it can open your host browser. Your browser also needs permission to use the serial device.
+- **macOS** has one DMG for Apple Silicon and Intel. Open it and drag RadioFoundry Local into Applications.
 - **From source**, run `python3 launch.py` with Python 3.10 or newer. Windows users can also run `Start RadioFoundry Local.cmd`.
 
 The **RadioFoundry** and **Vintage radio** themes are available in the top bar. **Practice mode** uses a simulated radio so you can explore the workflow without plugging one in.
