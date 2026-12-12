@@ -20,7 +20,6 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -42,7 +41,7 @@ jobs:
             exit 0
           fi
           [[ $(cat draft.txt) == false ]]
-          [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha') == "$SOURCE_SHA" ]]
+          [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha') == "$(cat dist/source-sha.txt)" ]]
           (cd dist && sha256sum "$filename" > macOS-SHA256SUMS.txt)
           if ! gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$filename"; then
             upload_url=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.upload_url | split("{")[0]')
