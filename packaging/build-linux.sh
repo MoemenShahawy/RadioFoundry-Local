@@ -1,10 +1,11 @@
 #!/bin/sh
 set -eu
 
-version=0.3.1
 package=radiofoundry-offline
 app_id=org.radiofoundry.Offline
 src=$(cd "${1:?source path}" && pwd)
+version=$(sed -n 's/^APP_VERSION = "\([^"]*\)"/\1/p' "$src/launch.py")
+: "${version:?App version missing from launch.py}"
 out=$(mkdir -p "${2:?output path}" && cd "$2" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
