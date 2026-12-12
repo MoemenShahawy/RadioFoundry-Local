@@ -170,8 +170,12 @@ function render(state) {
 
   byId('check').disabled = running;
   byId('prepare').hidden = running || !upstream || cached;
+  const published = byId('prepare-published');
+  published.hidden = running || !job?.published;
+  if (!published.hidden) published.textContent = `Prepare published build · ${short(job.published.sha)}`;
   byId('view-changes').hidden = !upstream?.has_changes;
   if (running) status(job.stage, job.action === 'check' ? 'Reading the latest commit on main.' : 'Your saved builds are available while this runs.', 'working');
+  else if (job?.published) status('The flasher site has a different build', job.error, 'error');
   else if (job?.error) status('Could not complete the request', job.error, 'error');
   else if (!upstream) status('Ready to check', 'Check GitHub when you have an internet connection. The saved flasher works offline.');
   else if (!cached) status('New upstream commit found', upstream.comparison_error ? `${upstream.title} · GitHub comparison was unavailable.` : upstream.title);
@@ -202,7 +206,7 @@ async function sync() {
 }
 
 async function act(action, body) {
-  byId('check').disabled = byId('prepare').disabled = true;
+  byId('check').disabled = byId('prepare').disabled = byId('prepare-published').disabled = true;
   try {
     await request(action, body);
     await sync();
@@ -210,7 +214,7 @@ async function act(action, body) {
     status('Could not start the request', error.message, 'error');
     byId('check').disabled = false;
   } finally {
-    byId('prepare').disabled = false;
+    byId('prepare').disabled = byId('prepare-published').disabled = false;
   }
 }
 
@@ -234,6 +238,7 @@ async function saveSettings(values, successText) {
 
 byId('check').addEventListener('click', () => act('check', {}));
 byId('prepare').addEventListener('click', () => act('prepare', { sha: view.last_check.sha }));
+byId('prepare-published').addEventListener('click', () => act('prepare', { sha: view.job.published.sha }));
 byId('view-changes').addEventListener('click', () => showChanges(view.last_check.sha));
 byId('theme').addEventListener('change', (event) => saveSettings({ theme: event.target.value }, 'Theme saved.'));
 byId('change-hardware').addEventListener('click', () => {

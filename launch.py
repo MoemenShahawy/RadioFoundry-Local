@@ -24,7 +24,7 @@ from urllib.request import urlopen
 import package_kit as kit
 
 APP = Path(__file__).resolve().parent
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.3.2"
 DEFAULT_PORTS = (8793, 8794, 8795, 8796)
 HARDWARE = {"classic", "rf-b"}
 THEMES = {"foundry", "vintage"}
@@ -174,7 +174,10 @@ class Workspace:
                 raise ValueError("A check or build is already running.")
             checked = self.state().get("last_check")
             if action == "prepare" and (not commit or not checked or checked["sha"] != commit):
-                raise ValueError("Check GitHub before preparing that commit.")
+                published = (self.job or {}).get("published")
+                if not commit or not published or published["sha"] != commit:
+                    raise ValueError("Check GitHub before preparing that commit.")
+                checked = published
             self.job = {"action": action, "running": True, "stage": "Checking GitHub" if action == "check" else "Preparing the saved build"}
         threading.Thread(target=self.run, args=(action, checked), daemon=True).start()
 
@@ -219,6 +222,9 @@ class Workspace:
                 result = "Firmware is ready for offline use"
             with self.lock:
                 self.job.update(running=False, stage=result)
+        except kit.SiteCompatibilityError as error:
+            with self.lock:
+                self.job.update(running=False, error=str(error), published=error.published)
         except Exception as error:
             message = str(error)[:460] or type(error).__name__
             if isinstance(error, (urllib.error.URLError, TimeoutError)):

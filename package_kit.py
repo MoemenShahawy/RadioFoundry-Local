@@ -24,6 +24,13 @@ DATA_FILES = (
 )
 
 
+class SiteCompatibilityError(ValueError):
+    def __init__(self, target, published):
+        self.published = published
+        super().__init__(f"GitHub commit {target[:8]} needs a different flasher snapshot. "
+                         f"You can prepare the currently deployed build ({published['sha'][:8]}) or retry after the site updates.")
+
+
 def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -121,7 +128,8 @@ def flasher_commit(site, target):
     stamp = site.get("git", "")
     if not isinstance(stamp, str) or not re.fullmatch(r"[0-9a-f]{7,40}", stamp):
         raise ValueError("The published flasher has an invalid commit ID.")
-    published = json.loads(fetch(GITHUB + "commits/" + stamp))["sha"]
+    info = json.loads(fetch(GITHUB + "commits/" + stamp))
+    published = info["sha"]
     if not SHA.fullmatch(published) or not snapshot_matches(site, published):
         raise ValueError("The published flasher commit could not be resolved.")
     history = compare(published, target)
@@ -130,7 +138,8 @@ def flasher_commit(site, target):
     paths = [change.get(key, "") for change in history["files"] for key in ("filename", "previous_filename")]
     if (history["relation"] != "ahead" or not history["complete_files"] or not history["files"]
             or any(path.startswith(compatibility_paths) for path in paths)):
-        raise ValueError("The newer commit changes the flasher, DM-32UV build configuration, or codec layout. Preparation can resume when the matching site deploys.")
+        raise SiteCompatibilityError(target, {"sha": published, "title": info["commit"]["message"].splitlines()[0],
+                                               "date": info["commit"]["committer"]["date"]})
     return published
 
 
@@ -449,6 +458,7 @@ def prepare(root, head, progress, source=None, seed=None):
     snapshot = download_site(root, commit)
     if source and snapshot != commit:
         raise ValueError("The source checkout does not match the published site.")
+    progress("Downloading flasher scripts for " + snapshot[:8])
     copy_source(root, snapshot, source=source)
     if seed:
         (root / "firmware").mkdir()

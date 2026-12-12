@@ -6,6 +6,8 @@ RadioFoundry Local is a desktop launcher for the Baofeng DM-32UV. It keeps a cop
 
 When you’re online, **Check GitHub** compares upstream `main` with the last build you prepared. You can read the commits and see which files changed before deciding whether to prepare a newer build. The app gets the compiled firmware from RadioFoundry’s build service and checks it against the manifest.
 
+If the latest commit needs a flasher that RadioFoundry hasn’t deployed yet, **Prepare published build** saves the commit the flasher site is serving. You can check GitHub again to see when the newer build is ready.
+
 ## Getting started
 
 1. Download a package from [Releases](https://github.com/MoemenShahawy/RadioFoundry-Local/releases/latest). On Windows, run the installer or extract the entire portable ZIP before opening the EXE. On Linux, choose the package format you normally use.
