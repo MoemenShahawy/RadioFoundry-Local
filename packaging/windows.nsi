@@ -1,6 +1,6 @@
 Unicode true
-Name "RadioFoundry Local 0.3.3"
-OutFile "RadioFoundry-Local-Setup-0.3.3-x64.exe"
+Name "RadioFoundry Local 0.3.4"
+OutFile "RadioFoundry-Local-Setup-0.3.4-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\RadioFoundry Offline"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -29,7 +29,7 @@ Section "RadioFoundry Local" Main
   CreateShortcut "$SMPROGRAMS\RadioFoundry Local.lnk" "$INSTDIR\RadioFoundry Local.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioFoundryOffline" "DisplayName" "RadioFoundry Local"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioFoundryOffline" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioFoundryOffline" "DisplayVersion" "0.3.3"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioFoundryOffline" "DisplayVersion" "0.3.4"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\RadioFoundryOffline" "DisplayIcon" "$INSTDIR\RadioFoundry Local.exe"
 SectionEnd
 

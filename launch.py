@@ -25,7 +25,7 @@ from urllib.request import urlopen
 import package_kit as kit
 
 APP = Path(__file__).resolve().parent
-APP_VERSION = "0.3.3"
+APP_VERSION = "0.3.4"
 DEFAULT_PORTS = (8793, 8794, 8795, 8796)
 HARDWARE = {"classic", "rf-b"}
 THEMES = {"foundry", "vintage"}
@@ -173,9 +173,32 @@ class Workspace:
         with self.lock:
             checked = self.state().get("last_check")
             if checked and checked["sha"] == sha and checked.get("changelog"):
-                return checked["changelog"]
+                changes = checked["changelog"]
+            else:
+                saved = self.folder / sha / "changes.json"
+                changes = kit.read(saved) if saved.is_file() else None
+        if not changes or changes.get("scope") == kit.CHANGE_SCOPE:
+            return changes
+        try:
+            filtered = kit.compare_dm32(changes["base"], sha)
+        except (OSError, ValueError, KeyError) as error:
+            raise ValueError("This older changelog needs an online refresh to identify DM-32UV changes.") from error
+        with self.lock:
+            state = self.state()
+            checked = state.get("last_check")
+            if checked and checked["sha"] == sha and checked.get("changelog") == changes:
+                checked["changelog"] = filtered
+                self.save(state)
             saved = self.folder / sha / "changes.json"
-            return kit.read(saved) if saved.is_file() else None
+            if saved.is_file() and kit.read(saved) == changes:
+                with NamedTemporaryFile(prefix="changes-", suffix=".tmp", dir=saved.parent, delete=False) as file:
+                    pending = Path(file.name)
+                try:
+                    kit.json_write(pending, filtered)
+                    pending.replace(saved)
+                finally:
+                    pending.unlink(missing_ok=True)
+        return filtered
 
     def start(self, action, commit=None):
         with self.lock:
@@ -203,7 +226,7 @@ class Workspace:
                 if base and head["sha"] != base:
                     self.progress("Comparing commits with your last prepared build")
                     try:
-                        head["changelog"] = kit.compare(base, head["sha"])
+                        head["changelog"] = kit.compare_dm32(base, head["sha"])
                     except (OSError, ValueError, KeyError) as error:
                         head["comparison_error"] = str(error)[:240]
                 with self.lock:

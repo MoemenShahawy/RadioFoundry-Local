@@ -5,9 +5,11 @@ import hashlib
 import io
 import json
 import re
+import shlex
 import shutil
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -22,6 +24,15 @@ DATA_FILES = (
     "site.json", "radios.json", "features.json", "variants.json",
     "flash-boards.json", "c7000-stub.json", "f4-stub.json", "releases.json",
 )
+CHANGE_SCOPE = "dm32"
+DM32 = re.compile(r"(?<![a-z0-9])dm[-_\s]?32(?:[-_\s]?uv)?(?![a-z0-9])", re.I)
+OTHER_RADIO = re.compile(
+    r"(?<![a-z0-9])(?:dm[-_\s]?(?:1701|1801|36)|db[-_\s]?25|gd[-_\s]?(?:77|88b?)|"
+    r"md[-_\s]?(?:(?:uv)?380|390|9600)|rt[-_\s]?(?:10(?:00)?|950)|(?:at[-_\s]?)?d(?:168|578|878)|"
+    r"uv[-_\s]?(?:390|380|17|k5)|uv[-_\s]?pro)(?:[-_\s]?(?:uv[a]?|pro|d))?(?![a-z0-9])", re.I)
+OTHER_PLATFORMS = ("platform/at32f43x/", "platform/cortexm/", "platform/gd32f30x/", "platform/stm32f4/",
+                   "drivers/flash/spi_nand/")
+PATCH_HEADER = re.compile(r"^From ([a-f0-9]{40}) Mon Sep 17 00:00:00 2001\r?$", re.M)
 
 
 class SiteCompatibilityError(ValueError):
@@ -83,7 +94,7 @@ def compare(base, head):
     endpoint = GITHUB + f"compare/{base}...{head}?"
     commits, files = [], []
     for page in range(1, 11):
-        result = json.loads(fetch(endpoint + urlencode({"per_page": 100, "page": page})))
+        result = json.loads(fetch(endpoint + urlencode({"per_page": 100, "page": page}), limit=32_000_000))
         if page == 1:
             relation = result["status"]
             total = result["total_commits"]
@@ -99,6 +110,117 @@ def compare(base, head):
     docs_only = bool(paths) and complete_files and all(p.startswith("docs/") or p in {"README.md", "README.zh.md"} for p in paths)
     return {"base": base, "head": head, "relation": relation, "commit_count": total,
             "commits": commits, "files": files, "complete_files": complete_files, "docs_only": docs_only}
+
+
+def dm32_path(path):
+    if DM32.search(path):
+        return True
+    if OTHER_RADIO.search(path) or path.startswith(OTHER_PLATFORMS):
+        return False
+    if path.startswith(("boards/", "targets/", "LICENSE", ".github/", ".git", "results/")):
+        return False
+    return True  # Shared UI, drivers, protocols, configuration and documentation.
+
+
+def dm32_files(files):
+    relevant = []
+    for file in files:
+        current = file["filename"]
+        previous = file.get("previous_filename")
+        if not (dm32_path(current) or (previous and dm32_path(previous))):
+            continue
+        record = dict(file)
+        if previous and not dm32_path(current):
+            record.update(filename=previous, status="removed")
+            record.pop("previous_filename", None)
+        elif previous and not dm32_path(previous):
+            record.pop("previous_filename", None)
+            record["status"] = "added"
+        relevant.append(record)
+    return relevant
+
+
+def diff_paths(diff):
+    paths = set()
+    for line in diff.splitlines():
+        if not line.startswith("diff --git "):
+            continue
+        names = line[len("diff --git "):]
+        if names.startswith('"'):
+            old, new = shlex.split(names)
+        else:
+            old, new = names.rsplit(" b/", 1)
+            new = "b/" + new
+        if not old.startswith("a/") or not new.startswith("b/"):
+            raise ValueError("Unsupported Git diff path")
+        paths.update((old[2:], new[2:]))
+    return paths
+
+
+def patch_files(base, head):
+    url = f"https://github.com/{REPO}/compare/{base}...{head}.patch"
+    try:
+        patch = fetch(url, limit=64_000_000).decode("utf-8", errors="replace")
+        headers = list(PATCH_HEADER.finditer(patch))
+        results = {}
+        for index, header in enumerate(headers):
+            end = headers[index + 1].start() if index + 1 < len(headers) else len(patch)
+            try:
+                results[header[1]] = diff_paths(patch[header.end():end])
+            except ValueError:
+                continue
+        return results
+    except (OSError, ValueError):
+        return {}
+
+
+def commit_paths(sha):
+    url = f"https://github.com/{REPO}/commit/{sha}.diff"
+    try:
+        return diff_paths(fetch(url, limit=32_000_000).decode("utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+
+
+def dm32_commit(commit, paths):
+    relevant = sorted(path for path in paths if dm32_path(path))
+    if not relevant:
+        return None
+    subject = commit["message"].split("\n", 1)[0]
+    if OTHER_RADIO.search(subject) and not DM32.search(subject):
+        if all(not DM32.search(path) and (path.startswith(("README", "docs/", "tests/"))
+               or path == "tools/rfoundry/rfoundry/registry.json") for path in relevant):
+            return None
+    message = "\n".join(line for line in commit["message"].splitlines()
+                         if not OTHER_RADIO.search(line) or DM32.search(line)).strip()
+    return {**commit, "message": message or "Shared DM-32UV firmware changes", "files": relevant}
+
+
+def compare_dm32(base, head):
+    # Keep the unfiltered comparison available to flasher_commit's layout checks.
+    history = compare(base, head)
+    commits = history["commits"]
+    paths = patch_files(base, head)
+    missing = [commit["sha"] for commit in commits if commit["sha"] not in paths]
+    if missing:
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            paths.update(zip(missing, workers.map(commit_paths, missing)))
+    relevant = []
+    complete = len(commits) == history["commit_count"]
+    for commit in commits:
+        changed = paths.get(commit["sha"])
+        if changed is None:
+            complete = False
+            continue
+        result = dm32_commit(commit, changed)
+        if result:
+            relevant.append(result)
+    changed_paths = {path for commit in relevant for path in commit["files"]}
+    files = [file for file in dm32_files(history["files"]) if file["filename"] in changed_paths
+             or file.get("previous_filename") in changed_paths]
+    return {"base": base, "head": head, "relation": history["relation"], "scope": CHANGE_SCOPE,
+            "commits": relevant, "files": files, "commit_count": len(relevant),
+            "complete_commits": complete, "complete_files": complete and history["complete_files"]}
 
 
 def json_write(path, value):

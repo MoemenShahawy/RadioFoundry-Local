@@ -59,17 +59,16 @@ async function showChanges(sha) {
   activeChanges = sha;
   const dialog = byId('changes-dialog');
   const body = byId('changes-body');
-  byId('changes-summary').textContent = 'Loading saved comparison…';
+  byId('changes-summary').textContent = 'Loading DM-32UV changes…';
   body.replaceChildren();
   if (!dialog.open) dialog.showModal();
   try {
     const changes = await request(`changes/${sha}`);
     if (activeChanges !== sha) return;
     const { base, head, relation, commit_count: count, commits, files } = changes;
-    byId('changes-summary').textContent = `${short(base)} → ${short(head)} · ${count} ${count === 1 ? 'commit' : 'commits'}`;
+    byId('changes-summary').textContent = `${short(base)} → ${short(head)} · ${count} DM-32UV ${count === 1 ? 'commit' : 'commits'}`;
     const note = relation !== 'ahead' ? `GitHub reports this comparison as ${relation}. Review the branch history before replacing the saved build.`
-      : changes.docs_only ? 'All files shown in this complete comparison are documentation.'
-      : 'Review the commit descriptions and changed files. A different commit ID alone does not tell you whether a radio feature changed.';
+      : 'Includes DM-32UV changes and shared code that may affect this radio.';
     const compare = link('Open full diff on GitHub ↗', `https://github.com/RadioFoundry/RadioFoundry/compare/${base}...${head}`);
     compare.target = '_blank';
     compare.rel = 'noreferrer';
@@ -84,10 +83,21 @@ async function showChanges(sha) {
       summary.rel = 'noreferrer';
       row.append(summary);
       if (message.join('').trim()) row.append(detail('p', message.join('\n').trim()));
+      if (commit.files?.length) {
+        const fileDetails = document.createElement('details');
+        fileDetails.append(detail('summary', `Relevant files (${commit.files.length})`));
+        const fileList = document.createElement('ul');
+        fileList.className = 'file-list';
+        for (const path of commit.files) fileList.append(detail('li', path));
+        fileDetails.append(fileList);
+        row.append(fileDetails);
+      }
       entries.append(row);
     }
     body.append(entries);
-    if (commits.length < count) body.append(detail('p', 'The full commit list is available in the GitHub diff.'));
+    if (!commits.length && changes.complete_commits) body.append(detail('p', 'No DM-32UV changes were found.'));
+    if (!changes.complete_commits) body.append(detail('p', 'GitHub did not provide file details for every commit. The list may be incomplete.'));
+    else if (!changes.complete_files) body.append(detail('p', 'GitHub limited the combined file list. Each commit shows its relevant files.'));
     const changed = document.createElement('details');
     changed.append(detail('summary', `Changed files (${files.length}${changes.complete_files ? '' : '+'})`));
     const paths = document.createElement('ul');
